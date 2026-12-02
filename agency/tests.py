@@ -5,6 +5,8 @@ from decimal import Decimal
 from io import BytesIO
 
 from django.contrib.auth import get_user_model
+from django.contrib.auth.models import Permission
+from django.contrib.contenttypes.models import ContentType
 from openpyxl import load_workbook
 from rest_framework import status
 from rest_framework.test import APITestCase
@@ -245,3 +247,21 @@ class CatalogFiltersAndSearchTests(APITestCase):
         )
         self.assertEqual(len(empty_rows), 1)
         self.assertEqual(empty_rows[0][0], "ID")
+
+    def test_manager_admin_search_filter_and_form(self):
+        """Сотрудник с правами ищет, фильтрует и открывает карточку услуги в /admin/."""
+        manager = User.objects.create_user(
+            username="manager_test", password="password123", is_staff=True
+        )
+        agency_cts = ContentType.objects.filter(app_label="agency")
+        manager.user_permissions.set(Permission.objects.filter(content_type__in=agency_cts))
+        self.client.force_login(manager)
+
+        list_resp = self.client.get("/admin/agency/service/?q=реклама&archived__exact=0")
+        self.assertEqual(list_resp.status_code, status.HTTP_200_OK)
+        self.assertContains(list_resp, "Локальная реклама")
+
+        form_resp = self.client.get(f"/admin/agency/service/{self.s2.pk}/change/")
+        self.assertEqual(form_resp.status_code, status.HTTP_200_OK)
+        self.assertContains(form_resp, "Условия и стоимость")
+        self.assertContains(form_resp, "Рекламные кампании")

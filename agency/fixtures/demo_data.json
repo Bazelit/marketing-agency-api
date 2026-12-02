@@ -1,0 +1,65 @@
+[
+  {"model": "agency.channel", "pk": 1, "fields": {"name": "Социальные сети"}},
+  {"model": "agency.channel", "pk": 2, "fields": {"name": "Поисковая реклама"}},
+  {"model": "agency.channel", "pk": 3, "fields": {"name": "Видеоплатформы"}},
+  {
+    "model": "agency.service",
+    "pk": 1,
+    "fields": {"name": "Таргетинг ВКонтакте", "channel": 1, "fee": "25000.00", "international": false, "archived": false, "min_days": 3}
+  },
+  {
+    "model": "agency.service",
+    "pk": 2,
+    "fields": {"name": "Глобальный таргетинг", "channel": 1, "fee": "65000.00", "international": true, "archived": false, "min_days": 7}
+  },
+  {
+    "model": "agency.service",
+    "pk": 3,
+    "fields": {"name": "Интеграция у блогеров", "channel": 1, "fee": "45000.00", "international": false, "archived": false, "min_days": 7}
+  },
+  {
+    "model": "agency.service",
+    "pk": 4,
+    "fields": {"name": "Устаревший промо-пост", "channel": 1, "fee": "12000.00", "international": false, "archived": true, "min_days": 1}
+  },
+  {
+    "model": "agency.service",
+    "pk": 5,
+    "fields": {"name": "Контекстная реклама в поиске", "channel": 2, "fee": "35000.00", "international": false, "archived": false, "min_days": 7}
+  },
+  {
+    "model": "agency.service",
+    "pk": 6,
+    "fields": {"name": "Международная поисковая кампания", "channel": 2, "fee": "80000.00", "international": true, "archived": false, "min_days": 14}
+  },
+  {
+    "model": "agency.service",
+    "pk": 7,
+    "fields": {"name": "Баннерная реклама РСЯ", "channel": 2, "fee": "28000.00", "international": false, "archived": false, "min_days": 1}
+  },
+  {
+    "model": "agency.service",
+    "pk": 8,
+    "fields": {"name": "Старый каталог объявлений", "channel": 2, "fee": "18000.00", "international": true, "archived": true, "min_days": 5}
+  },
+  {
+    "model": "agency.service",
+    "pk": 9,
+    "fields": {"name": "Международный YouTube Pre-roll", "channel": 3, "fee": "48000.00", "international": true, "archived": false, "min_days": 7}
+  },
+  {
+    "model": "agency.service",
+    "pk": 10,
+    "fields": {"name": "Видеоролик в лентах", "channel": 3, "fee": "55000.00", "international": false, "archived": false, "min_days": 10}
+  },
+  {
+    "model": "agency.service",
+    "pk": 11,
+    "fields": {"name": "Спецпакет Старт", "channel": 1, "fee": "19000.00", "international": false, "archived": false, "min_days": 3}
+  },
+  {
+    "model": "agency.service",
+    "pk": 12,
+    "fields": {"name": "Спецпакет Старт", "channel": 2, "fee": "21000.00", "international": false, "archived": false, "min_days": 5}
+  }
+]
