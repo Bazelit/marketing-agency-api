@@ -199,3 +199,9 @@ class CatalogFiltersAndSearchTests(APITestCase):
         resp = self.client.get("/api/services/?search=реклама")
         self.assertEqual(resp.status_code, status.HTTP_200_OK)
         self.assertEqual([x["id"] for x in resp.data["results"]], [self.s2.pk])
+
+    def test_international_action(self):
+        """GET /api/services/international/ возвращает только международные услуги."""
+        resp = self.client.get("/api/services/international/")
+        self.assertEqual(resp.status_code, status.HTTP_200_OK)
+        self.assertEqual({x["id"] for x in resp.data["results"]}, {self.s1.pk, self.s3.pk})

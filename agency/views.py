@@ -2,6 +2,8 @@
 
 from django_filters.rest_framework import DjangoFilterBackend
 from rest_framework import filters, permissions, viewsets
+from rest_framework.decorators import action
+from rest_framework.response import Response
 
 from .filters import ServiceFilter
 from .models import Campaign, Service
@@ -16,6 +18,17 @@ class ServiceViewSet(viewsets.ReadOnlyModelViewSet):
     filter_backends = [DjangoFilterBackend, filters.SearchFilter]
     filterset_class = ServiceFilter
     search_fields = ["name"]
+
+    @action(methods=["GET"], detail=False)
+    def international(self, request):
+        """Услуги для международных кампаний."""
+        queryset = self.filter_queryset(self.get_queryset().filter(international=True))
+        page = self.paginate_queryset(queryset)
+        if page is not None:
+            serializer = self.get_serializer(page, many=True)
+            return self.get_paginated_response(serializer.data)
+        serializer = self.get_serializer(queryset, many=True)
+        return Response(serializer.data)
 
 
 class CampaignViewSet(viewsets.ModelViewSet):
