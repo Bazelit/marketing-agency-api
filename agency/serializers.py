@@ -41,3 +41,10 @@ class CampaignSerializer(serializers.ModelSerializer):
             "ends_on",
         ]
         read_only_fields = ["owner"]
+
+    def validate(self, attrs):
+        if attrs["ends_on"] < attrs["starts_on"]:
+            raise serializers.ValidationError(
+                {"ends_on": "Дата окончания не может быть раньше даты начала."}
+            )
+        return attrs
