@@ -2,7 +2,7 @@
 
 from rest_framework import serializers
 
-from .models import Service
+from .models import Campaign, Service
 
 
 class ServiceSerializer(serializers.ModelSerializer):
@@ -22,3 +22,22 @@ class ServiceSerializer(serializers.ModelSerializer):
             "archived",
             "min_days",
         ]
+
+
+class CampaignSerializer(serializers.ModelSerializer):
+    """Сериализатор рекламной кампании пользователя."""
+
+    service_name = serializers.ReadOnlyField(source="service.name")
+    owner = serializers.ReadOnlyField(source="owner.username")
+
+    class Meta:
+        model = Campaign
+        fields = [
+            "id",
+            "service",
+            "service_name",
+            "owner",
+            "starts_on",
+            "ends_on",
+        ]
+        read_only_fields = ["owner"]

@@ -1,9 +1,9 @@
 """Представления (ViewSets) для API маркетингового агентства."""
 
-from rest_framework import viewsets
+from rest_framework import permissions, viewsets
 
-from .models import Service
-from .serializers import ServiceSerializer
+from .models import Campaign, Service
+from .serializers import CampaignSerializer, ServiceSerializer
 
 
 class ServiceViewSet(viewsets.ReadOnlyModelViewSet):
@@ -11,3 +11,21 @@ class ServiceViewSet(viewsets.ReadOnlyModelViewSet):
 
     queryset = Service.objects.select_related("channel").order_by("id")
     serializer_class = ServiceSerializer
+
+
+class CampaignViewSet(viewsets.ModelViewSet):
+    """Личные рекламные кампании текущего пользователя."""
+
+    serializer_class = CampaignSerializer
+    permission_classes = [permissions.IsAuthenticated]
+    http_method_names = ["get", "post", "delete", "head", "options"]
+
+    def get_queryset(self):
+        return (
+            Campaign.objects.filter(owner=self.request.user)
+            .select_related("service")
+            .order_by("-starts_on", "id")
+        )
+
+    def perform_create(self, serializer):
+        serializer.save(owner=self.request.user)
