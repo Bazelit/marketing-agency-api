@@ -2,6 +2,7 @@
 
 from django.conf import settings
 from django.db import models
+from simple_history.models import HistoricalRecords
 
 
 class Channel(models.Model):
@@ -32,6 +33,7 @@ class Service(models.Model):
     international = models.BooleanField("Международная услуга", default=False)
     archived = models.BooleanField("В архиве", default=False)
     min_days = models.PositiveIntegerField("Минимальная длительность (дн.)", default=1)
+    history = HistoricalRecords()
 
     class Meta:
         verbose_name = "Услуга"

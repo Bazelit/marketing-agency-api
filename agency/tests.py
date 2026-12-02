@@ -205,3 +205,12 @@ class CatalogFiltersAndSearchTests(APITestCase):
         resp = self.client.get("/api/services/international/")
         self.assertEqual(resp.status_code, status.HTTP_200_OK)
         self.assertEqual({x["id"] for x in resp.data["results"]}, {self.s1.pk, self.s3.pk})
+
+    def test_service_history_saves_old_and_new_fee(self):
+        """История изменений сохраняет старое и новое значения тарифа."""
+        self.s1.fee = Decimal("52000.00")
+        self.s1.save()
+        records = list(self.s1.history.order_by("history_date", "history_id"))
+        self.assertEqual(len(records), 2)
+        self.assertEqual(records[0].fee, Decimal("45000.00"))
+        self.assertEqual(records[1].fee, Decimal("52000.00"))
