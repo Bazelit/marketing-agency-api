@@ -193,3 +193,9 @@ class CatalogFiltersAndSearchTests(APITestCase):
             resp = self.client.get(url)
             self.assertEqual(resp.status_code, status.HTTP_200_OK)
             self.assertEqual({x["id"] for x in resp.data["results"]}, expected)
+
+    def test_search_by_name(self):
+        """Поиск ?search=реклама находит только подходящую услугу."""
+        resp = self.client.get("/api/services/?search=реклама")
+        self.assertEqual(resp.status_code, status.HTTP_200_OK)
+        self.assertEqual([x["id"] for x in resp.data["results"]], [self.s2.pk])
