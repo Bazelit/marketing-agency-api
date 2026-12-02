@@ -123,3 +123,25 @@ class CampaignAPITests(APITestCase):
             status.HTTP_204_NO_CONTENT,
         )
         self.assertEqual(Campaign.objects.count(), 1)
+
+    def test_pagination_splits_eleven_services(self):
+        """При 11 услугах (включая одинаковые названия) на 1-й стр. 10, на 2-й — 1."""
+        for i in range(8):
+            Service.objects.create(
+                name=f"Услуга {i:02d}",
+                channel=self.channel,
+                fee=Decimal("15000.00"),
+                min_days=1,
+            )
+        Service.objects.create(name="Повтор", channel=self.channel, fee=Decimal("10000.00"))
+        Service.objects.create(name="Повтор", channel=self.channel, fee=Decimal("12000.00"))
+
+        p1 = self.client.get("/api/services/?page=1")
+        p2 = self.client.get("/api/services/?page=2")
+        self.assertEqual(p1.status_code, status.HTTP_200_OK)
+        self.assertEqual(p2.status_code, status.HTTP_200_OK)
+        self.assertEqual(p1.data["count"], 11)
+        self.assertEqual(len(p1.data["results"]), 10)
+        self.assertEqual(len(p2.data["results"]), 1)
+        ids = {item["id"] for item in p1.data["results"] + p2.data["results"]}
+        self.assertEqual(len(ids), 11)

@@ -9,7 +9,7 @@ from .serializers import CampaignSerializer, ServiceSerializer
 class ServiceViewSet(viewsets.ReadOnlyModelViewSet):
     """Каталог услуг агентства (доступен всем на чтение без входа)."""
 
-    queryset = Service.objects.select_related("channel").order_by("id")
+    queryset = Service.objects.select_related("channel").order_by("name", "id")
     serializer_class = ServiceSerializer
 
 
