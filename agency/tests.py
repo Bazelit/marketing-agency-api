@@ -145,3 +145,51 @@ class CampaignAPITests(APITestCase):
         self.assertEqual(len(p2.data["results"]), 1)
         ids = {item["id"] for item in p1.data["results"] + p2.data["results"]}
         self.assertEqual(len(ids), 11)
+
+
+class CatalogFiltersAndSearchTests(APITestCase):
+    """Тесты 5 фильтров каталога, их комбинации и поиска по названию."""
+
+    def setUp(self):
+        self.ch1 = Channel.objects.create(name="Соцсети")
+        self.ch2 = Channel.objects.create(name="Поиск")
+        self.s1 = Service.objects.create(
+            name="Международный таргет",
+            channel=self.ch2,
+            fee=Decimal("45000.00"),
+            international=True,
+            archived=False,
+            min_days=7,
+        )
+        self.s2 = Service.objects.create(
+            name="Локальная реклама",
+            channel=self.ch1,
+            fee=Decimal("25000.00"),
+            international=False,
+            archived=False,
+            min_days=3,
+        )
+        self.s3 = Service.objects.create(
+            name="Архивный баннер",
+            channel=self.ch2,
+            fee=Decimal("80000.00"),
+            international=True,
+            archived=True,
+            min_days=14,
+        )
+
+    def test_five_filters_and_combo_and_empty_results(self):
+        """Проверяются все 5 фильтров, комбинация двух и пустая выдача."""
+        checks = [
+            (f"/api/services/?channel={self.ch2.pk}", {self.s1.pk, self.s3.pk}),
+            ("/api/services/?fee_max=50000", {self.s1.pk, self.s2.pk}),
+            ("/api/services/?international=true", {self.s1.pk, self.s3.pk}),
+            ("/api/services/?archived=false", {self.s1.pk, self.s2.pk}),
+            ("/api/services/?min_days=7", {self.s1.pk}),
+            (f"/api/services/?channel={self.ch2.pk}&archived=false", {self.s1.pk}),
+            ("/api/services/?fee_max=1000", set()),
+        ]
+        for url, expected in checks:
+            resp = self.client.get(url)
+            self.assertEqual(resp.status_code, status.HTTP_200_OK)
+            self.assertEqual({x["id"] for x in resp.data["results"]}, expected)

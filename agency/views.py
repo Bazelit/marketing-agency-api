@@ -1,7 +1,9 @@
 """Представления (ViewSets) для API маркетингового агентства."""
 
+from django_filters.rest_framework import DjangoFilterBackend
 from rest_framework import permissions, viewsets
 
+from .filters import ServiceFilter
 from .models import Campaign, Service
 from .serializers import CampaignSerializer, ServiceSerializer
 
@@ -11,6 +13,8 @@ class ServiceViewSet(viewsets.ReadOnlyModelViewSet):
 
     queryset = Service.objects.select_related("channel").order_by("name", "id")
     serializer_class = ServiceSerializer
+    filter_backends = [DjangoFilterBackend]
+    filterset_class = ServiceFilter
 
 
 class CampaignViewSet(viewsets.ModelViewSet):
