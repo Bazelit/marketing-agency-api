@@ -1,1 +1,125 @@
-"""Тесты приложения agency."""
+"""Автоматические API-тесты для маркетингового агентства."""
+
+from datetime import date
+from decimal import Decimal
+
+from django.contrib.auth import get_user_model
+from rest_framework import status
+from rest_framework.test import APITestCase
+
+from .models import Campaign, Channel, Service
+
+User = get_user_model()
+
+
+class CampaignAPITests(APITestCase):
+    """Тесты каталога услуг, личных кампаний и валидации дат."""
+
+    def setUp(self):
+        self.anna = User.objects.create_user(username="anna", password="password123")
+        self.boris = User.objects.create_user(username="boris", password="password123")
+        self.channel = Channel.objects.create(name="Поисковая реклама")
+        self.service = Service.objects.create(
+            name="Баннерная реклама РСЯ",
+            channel=self.channel,
+            fee=Decimal("28000.00"),
+            min_days=1,
+        )
+
+    def test_guest_reads_catalog_and_gets_404_on_missing(self):
+        """Гость видит список и карточку услуги (200), неизвестный id даёт 404."""
+        self.assertEqual(self.client.get("/api/services/").status_code, status.HTTP_200_OK)
+        self.assertEqual(
+            self.client.get(f"/api/services/{self.service.pk}/").status_code,
+            status.HTTP_200_OK,
+        )
+        self.assertEqual(
+            self.client.get("/api/services/999999/").status_code,
+            status.HTTP_404_NOT_FOUND,
+        )
+
+    def test_create_campaign_for_authenticated_user(self):
+        """1. Корректный POST вошедшего пользователя возвращает 201 и ставит owner."""
+        self.client.force_authenticate(user=self.anna)
+        payload = {
+            "service": self.service.pk,
+            "starts_on": "2030-04-02",
+            "ends_on": "2030-04-02",
+        }
+        resp = self.client.post("/api/campaigns/", payload, format="json")
+        self.assertEqual(resp.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(Campaign.objects.count(), 1)
+        self.assertEqual(Campaign.objects.get().owner, self.anna)
+
+    def test_invalid_dates_month_boundary_returns_400(self):
+        """2. Переход месяца проходит (201), обратные даты дают 400 без записи в БД."""
+        self.client.force_authenticate(user=self.anna)
+        ok_resp = self.client.post(
+            "/api/campaigns/",
+            {
+                "service": self.service.pk,
+                "starts_on": "2030-01-31",
+                "ends_on": "2030-02-01",
+            },
+            format="json",
+        )
+        self.assertEqual(ok_resp.status_code, status.HTTP_201_CREATED)
+
+        bad_resp = self.client.post(
+            "/api/campaigns/",
+            {
+                "service": self.service.pk,
+                "starts_on": "2030-02-01",
+                "ends_on": "2030-01-31",
+            },
+            format="json",
+        )
+        self.assertEqual(bad_resp.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("ends_on", bad_resp.data)
+        self.assertEqual(Campaign.objects.count(), 1)
+        self.assertEqual(Campaign.objects.get().starts_on, date(2030, 1, 31))
+
+    def test_unauthenticated_post_rejected_with_403(self):
+        """3. POST без входа отклоняется (403), база не меняется."""
+        resp = self.client.post(
+            "/api/campaigns/",
+            {
+                "service": self.service.pk,
+                "starts_on": "2030-04-02",
+                "ends_on": "2030-04-02",
+            },
+            format="json",
+        )
+        self.assertEqual(resp.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertEqual(Campaign.objects.count(), 0)
+
+    def test_user_sees_and_deletes_only_own_campaigns(self):
+        """4. В списке только свои кампании, в БД обе; удалить можно только свою."""
+        c_anna = Campaign.objects.create(
+            service=self.service,
+            owner=self.anna,
+            starts_on=date(2030, 5, 1),
+            ends_on=date(2030, 5, 5),
+        )
+        c_boris = Campaign.objects.create(
+            service=self.service,
+            owner=self.boris,
+            starts_on=date(2030, 6, 1),
+            ends_on=date(2030, 6, 5),
+        )
+
+        self.client.force_authenticate(user=self.anna)
+        list_resp = self.client.get("/api/campaigns/")
+        self.assertEqual(list_resp.status_code, status.HTTP_200_OK)
+        self.assertEqual([item["id"] for item in list_resp.data["results"]], [c_anna.pk])
+        self.assertEqual(Campaign.objects.count(), 2)
+
+        self.assertEqual(
+            self.client.delete(f"/api/campaigns/{c_boris.pk}/").status_code,
+            status.HTTP_404_NOT_FOUND,
+        )
+        self.assertEqual(
+            self.client.delete(f"/api/campaigns/{c_anna.pk}/").status_code,
+            status.HTTP_204_NO_CONTENT,
+        )
+        self.assertEqual(Campaign.objects.count(), 1)
