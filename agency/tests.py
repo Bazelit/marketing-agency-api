@@ -2,8 +2,10 @@
 
 from datetime import date
 from decimal import Decimal
+from io import BytesIO
 
 from django.contrib.auth import get_user_model
+from openpyxl import load_workbook
 from rest_framework import status
 from rest_framework.test import APITestCase
 
@@ -214,3 +216,32 @@ class CatalogFiltersAndSearchTests(APITestCase):
         self.assertEqual(len(records), 2)
         self.assertEqual(records[0].fee, Decimal("45000.00"))
         self.assertEqual(records[1].fee, Decimal("52000.00"))
+
+    def test_excel_export_and_empty_export_headers(self):
+        """Из админки скачивается XLSX со строками, а при пустом наборе — с заголовками."""
+        admin_user = User.objects.create_superuser(
+            username="admin_x", email="a@a.ru", password="password123"
+        )
+        self.client.force_login(admin_user)
+
+        resp = self.client.post("/admin/agency/service/export/", {"format": "0", "resource": "0"})
+        self.assertEqual(resp.status_code, status.HTTP_200_OK)
+        rows = list(load_workbook(BytesIO(resp.content)).active.iter_rows(values_only=True))
+        self.assertEqual(
+            rows[0],
+            ("ID", "Название услуги", "Рекламный канал", "Стоимость услуги", "Международная", "Мин. дней"),
+        )
+        # s1 и s2 неархивные, s3 в архиве и в выгрузку не попадает
+        self.assertEqual(len(rows), 3)
+        self.assertEqual(rows[1][2], "Соцсети")
+        self.assertEqual(rows[1][4], "Нет")
+
+        Service.objects.update(archived=True)
+        empty_resp = self.client.post(
+            "/admin/agency/service/export/", {"format": "0", "resource": "0"}
+        )
+        empty_rows = list(
+            load_workbook(BytesIO(empty_resp.content)).active.iter_rows(values_only=True)
+        )
+        self.assertEqual(len(empty_rows), 1)
+        self.assertEqual(empty_rows[0][0], "ID")
