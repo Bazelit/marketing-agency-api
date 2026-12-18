@@ -7,6 +7,7 @@ from io import BytesIO
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Permission
 from django.contrib.contenttypes.models import ContentType
+from django.db import IntegrityError
 from openpyxl import load_workbook
 from rest_framework import status
 from rest_framework.test import APITestCase
@@ -265,3 +266,66 @@ class CatalogFiltersAndSearchTests(APITestCase):
         self.assertEqual(form_resp.status_code, status.HTTP_200_OK)
         self.assertContains(form_resp, "Условия и стоимость")
         self.assertContains(form_resp, "Рекламные кампании")
+
+    def test_admin_and_inline_reject_invalid_campaign_dates(self):
+        """CampaignAdmin, CampaignInline и БД отклоняют кампанию с ends_on < starts_on."""
+        manager = User.objects.create_user(
+            username="manager_dates", password="password123", is_staff=True
+        )
+        agency_cts = ContentType.objects.filter(app_label="agency")
+        manager.user_permissions.set(Permission.objects.filter(content_type__in=agency_cts))
+        self.client.force_login(manager)
+
+        # 1. CampaignAdmin отклоняет некорректные даты
+        bad_admin = self.client.post(
+            "/admin/agency/campaign/add/",
+            {
+                "service": self.s2.pk,
+                "owner": manager.pk,
+                "starts_on": "2030-04-02",
+                "ends_on": "2030-04-01",
+            },
+        )
+        self.assertEqual(bad_admin.status_code, status.HTTP_200_OK)
+        self.assertContains(bad_admin, "Дата окончания не может быть раньше даты начала.")
+        self.assertEqual(Campaign.objects.count(), 0)
+
+        # 2. CampaignInline на странице ServiceAdmin отклоняет некорректные даты
+        bad_inline = self.client.post(
+            f"/admin/agency/service/{self.s2.pk}/change/",
+            {
+                "name": self.s2.name,
+                "channel": self.s2.channel_id,
+                "fee": str(self.s2.fee),
+                "min_days": str(self.s2.min_days),
+                "campaigns-TOTAL_FORMS": "1",
+                "campaigns-INITIAL_FORMS": "0",
+                "campaigns-MIN_NUM_FORMS": "0",
+                "campaigns-MAX_NUM_FORMS": "1000",
+                "campaigns-0-service": str(self.s2.pk),
+                "campaigns-0-owner": str(manager.pk),
+                "campaigns-0-starts_on": "2030-04-02",
+                "campaigns-0-ends_on": "2030-04-01",
+            },
+        )
+        self.assertEqual(bad_inline.status_code, status.HTTP_200_OK)
+        self.assertContains(bad_inline, "Дата окончания не может быть раньше даты начала.")
+        self.assertEqual(Campaign.objects.count(), 0)
+
+        # 3. Ограничение на уровне БД защищает от прямого create
+        with self.assertRaises(IntegrityError):
+            Campaign.objects.create(
+                service=self.s2,
+                owner=manager,
+                starts_on=date(2030, 4, 2),
+                ends_on=date(2030, 4, 1),
+            )
+
+    def test_api_auth_login_redirects_to_campaigns(self):
+        """После входа по /api-auth/login/ пользователь попадает на /api/campaigns/."""
+        User.objects.create_user(username="client_login", password="password123")
+        resp = self.client.post(
+            "/api-auth/login/",
+            {"username": "client_login", "password": "password123"},
+        )
+        self.assertRedirects(resp, "/api/campaigns/", fetch_redirect_response=False)

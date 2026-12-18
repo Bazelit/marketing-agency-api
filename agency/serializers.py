@@ -1,5 +1,6 @@
 """Сериализаторы для API маркетингового агентства."""
 
+from django.core.exceptions import ValidationError as DjangoValidationError
 from rest_framework import serializers
 
 from .models import Campaign, Service
@@ -43,8 +44,11 @@ class CampaignSerializer(serializers.ModelSerializer):
         read_only_fields = ["owner"]
 
     def validate(self, attrs):
-        if attrs["ends_on"] < attrs["starts_on"]:
-            raise serializers.ValidationError(
-                {"ends_on": "Дата окончания не может быть раньше даты начала."}
-            )
+        try:
+            Campaign(
+                starts_on=attrs.get("starts_on"),
+                ends_on=attrs.get("ends_on"),
+            ).clean()
+        except DjangoValidationError as exc:
+            raise serializers.ValidationError(exc.message_dict) from exc
         return attrs

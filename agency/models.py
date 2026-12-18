@@ -1,6 +1,7 @@
 """Модели маркетингового агентства."""
 
 from django.conf import settings
+from django.core.exceptions import ValidationError
 from django.db import models
 from simple_history.models import HistoricalRecords
 
@@ -66,6 +67,19 @@ class Campaign(models.Model):
         verbose_name = "Рекламная кампания"
         verbose_name_plural = "Рекламные кампании"
         ordering = ["-starts_on", "id"]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(ends_on__gte=models.F("starts_on")),
+                name="campaign_ends_on_gte_starts_on",
+            ),
+        ]
+
+    def clean(self):
+        super().clean()
+        if self.starts_on and self.ends_on and self.ends_on < self.starts_on:
+            raise ValidationError(
+                {"ends_on": "Дата окончания не может быть раньше даты начала."}
+            )
 
     def __str__(self):
         return f"Кампания #{self.pk}: {self.service.name} ({self.starts_on} — {self.ends_on})"

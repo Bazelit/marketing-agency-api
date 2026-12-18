@@ -89,8 +89,8 @@ erDiagram
 
 ### Пункт 1.3. Показывать каждому пользователю только его записи
 
-- **Что реализовано.** Настроен ресурс `/api/campaigns/` (`GET`, `POST`, `DELETE`) с `SessionAuthentication` и правами `IsAuthenticated`. Изоляция записей обеспечивается тем, что `get_queryset()` фильтрует по `owner=self.request.user`, а `perform_create()` подставляет `owner=self.request.user`.
-- **Где смотреть в коде.** `agency/views.py` (`CampaignViewSet`), `agency/serializers.py` (`CampaignSerializer`), `config/urls.py` (`api-auth/`), `agency/tests.py` (`CampaignAPITests`).
+- **Что реализовано.** Настроен ресурс `/api/campaigns/` (`GET`, `POST`, `DELETE`) с `SessionAuthentication` и правами `IsAuthenticated`, а в настройках задан `LOGIN_REDIRECT_URL = "/api/campaigns/"`, чтобы после входа через `/api-auth/login/` пользователь сразу попадал в свои кампании, а не на `/accounts/profile/`. Изоляция записей обеспечивается тем, что `get_queryset()` фильтрует по `owner=self.request.user`, а `perform_create()` подставляет `owner=self.request.user`.
+- **Где смотреть в коде.** `agency/views.py` (`CampaignViewSet`), `agency/serializers.py` (`CampaignSerializer`), `config/settings.py` (`LOGIN_REDIRECT_URL`), `config/urls.py` (`api-auth/`), `agency/tests.py` (`CampaignAPITests`, `test_api_auth_login_redirects_to_campaigns`).
 - **Как повторить и результат.**
   1. Без входа `GET /api/campaigns/` и `POST /api/campaigns/` возвращают `403 Forbidden`.
   2. Войти на `/api-auth/login/` под `anna` (`anna12345`), отправить `POST /api/campaigns/` с `{"service": 7, "starts_on": "2030-04-02", "ends_on": "2030-04-02"}` -> `201 Created`, `owner: "anna"`.
@@ -101,8 +101,8 @@ erDiagram
 
 ### Пункт 2.1. Валидация (бизнес-правило варианта)
 
-- **Что реализовано.** Реализовано базовое правило варианта: дата окончания кампании (`ends_on`) должна быть не раньше даты начала (`starts_on`), однодневная кампания допустима. Проверка выполнена в `CampaignSerializer.validate()`.
-- **Где смотреть в коде.** `agency/serializers.py` (`CampaignSerializer.validate`).
+- **Что реализовано.** Реализовано базовое правило варианта: дата окончания кампании (`ends_on`) должна быть не раньше даты начала (`starts_on`), однодневная кампания допустима. Проверка реализована на уровне модели в `Campaign.clean()` (срабатывает в API, `CampaignAdmin` и `CampaignInline`), продублирована в БД через `CheckConstraint` (`campaign_ends_on_gte_starts_on`) и вызывается в `CampaignSerializer.validate()`.
+- **Где смотреть в коде.** `agency/models.py` (`Campaign.clean`, `Campaign.Meta.constraints`), `agency/migrations/0003_campaign_campaign_ends_on_gte_starts_on.py`, `agency/serializers.py` (`CampaignSerializer.validate`).
 - **Как повторить и результат.** Войти под `anna` и отправить два `POST /api/campaigns/`:
   - Допустимый: `{"service": 7, "starts_on": "2030-04-02", "ends_on": "2030-04-02"}` -> `201 Created`.
   - С ошибкой: `{"service": 7, "starts_on": "2030-04-02", "ends_on": "2030-04-01"}` -> `400 Bad Request` (`{"ends_on": ["Дата окончания не может быть раньше даты начала."]}`). Новая запись в БД не появилась.
@@ -113,7 +113,7 @@ erDiagram
 
 - **Что реализовано.** Написаны API-тесты на базе `APITestCase` для всех 4 обязательных сценариев, включая граничный случай перехода через границу месяца (`31 января -> 1 февраля` даёт `201`, обратный порядок даёт `400`).
 - **Где смотреть в коде.** `agency/tests.py` (`CampaignAPITests`: `test_create_campaign_for_authenticated_user`, `test_invalid_dates_month_boundary_returns_400`, `test_unauthenticated_post_rejected_with_403`, `test_user_sees_and_deletes_only_own_campaigns`).
-- **Как повторить и результат.** Выполнить `python manage.py test`. Все 12 тестов проходят на тестовой БД (`Ran 12 tests ... OK`).
+- **Как повторить и результат.** Выполнить `python manage.py test`. Все 14 тестов проходят на тестовой БД (`Ran 14 tests ... OK`).
 
 ---
 
